@@ -1,0 +1,170 @@
+    DefaultTableModel modelo;
+
+    public Estudiante1() {
+        initComponents();
+        mostrarEstudiante();
+        cargarCampos();
+
+    }
+
+    public void guardar() {
+        try {
+            Conexion cn = new Conexion();
+            Connection cc = cn.conectar();
+            String SqlInsert = "insert into estudiantes values (?,?,?,?,?)";
+            PreparedStatement psd = cc.prepareStatement(SqlInsert);
+            psd.setString(1, JTxtCedula.getText());
+            psd.setString(2, JTxtNombre.getText());
+            psd.setString(3, JTxtApellido.getText());
+            psd.setString(4, JTxtDireccion.getText());
+            psd.setString(5, JTxtTelefono.getText());
+            // psd.executeUpdate();
+            int n = psd.executeUpdate();
+            if (n > 0) {
+                JOptionPane.showMessageDialog(null, "se guardo correctamente");
+                mostrarEstudiante();
+            }
+
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(null, "Error comunicate con el administrador");
+        }
+    }
+
+    public void editarEstudiante() {
+        Conexion cn = new Conexion();
+        Connection cc = cn.conectar();
+        String sql = "UPDATE estudiantes "
+                + "SET nombre = ?, apellido = ?, direccion = ?, telefono = ? "
+                + "WHERE cedula ='" + JTxtCedula.getText() + "'";
+
+        try (PreparedStatement ps = cc.prepareStatement(sql)) {
+            ps.setString(1, JTxtNombre.getText().trim());
+            ps.setString(2, JTxtApellido.getText().trim());
+            ps.setString(3, JTxtDireccion.getText().trim());
+            ps.setString(4, JTxtTelefono.getText().trim());
+
+            int filas = ps.executeUpdate();
+            if (filas > 0) {
+                JOptionPane.showMessageDialog(this, "Registro actualizado.");
+                mostrarEstudiante();
+            } else {
+                JOptionPane.showMessageDialog(this, "No se encontró la cédula.");
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage());
+        }
+    }
+
+    public void mostrarEstudiante() {
+        try {
+            DefaultTableModel modelo = new DefaultTableModel();
+            String titulos[] = {"cedula", "nomnbre", "apellido", "direccion", "telefono"};
+            String registros[] = new String[5];
+            modelo = new DefaultTableModel(null, titulos);
+            Conexion cn = new Conexion();
+            Connection cc = cn.conectar();
+            String SqlSelect = "Select * from estudiantes ";
+            Statement psd = cc.createStatement();
+            ResultSet rs = psd.executeQuery(SqlSelect);
+            while (rs.next()) {
+                registros[0] = rs.getString("cedula");
+                registros[1] = rs.getString("nombre");
+                registros[2] = rs.getString("apellido");
+                registros[3] = rs.getString("direccion");
+                registros[4] = rs.getString("telefono");
+                modelo.addRow(registros);
+
+            }
+            JTblEstudiantes.setModel(modelo);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(null, "contactarse con tics");
+        }
+    }
+
+    public void cargarCampos() {
+        JTblEstudiantes.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
+            @Override
+            public void valueChanged(ListSelectionEvent e) {
+                if (JTblEstudiantes.getSelectedRow() != -1) {
+
+                    int fila = JTblEstudiantes.getSelectedRow();
+                    JTxtCedula.setText(JTblEstudiantes.getValueAt(fila, 0).toString());
+                    JTxtNombre.setText(JTblEstudiantes.getValueAt(fila, 1).toString());
+                    JTxtApellido.setText(JTblEstudiantes.getValueAt(fila, 2).toString());
+                    JTxtDireccion.setText(JTblEstudiantes.getValueAt(fila, 3).toString());
+                    JTxtTelefono.setText(JTblEstudiantes.getValueAt(fila, 4).toString());
+
+                }
+
+            }
+
+        }
+        );
+    }
+
+    public void buscar() {
+        String filtro = jTxtBuscar.getText().trim();
+        Conexion cn = new Conexion();
+        Connection cc = cn.conectar();
+
+        String[] titulos = {"Cédula", "Nombre", "Apellido", "Dirección", "Teléfono"};
+        DefaultTableModel modelo = new DefaultTableModel(null, titulos);
+
+        // ✅ Si el campo está vacío, mostrar todos los registros
+        String sql;
+        if (filtro.isEmpty()) {
+            sql = "SELECT cedula, nombre, apellido, direccion, telefono FROM estudiantes ORDER BY apellido, nombre";
+        } else {
+            sql = "SELECT cedula, nombre, apellido, direccion, telefono "
+                    + "FROM estudiantes "
+                    + "WHERE TRIM(cedula) LIKE ? ORDER BY apellido, nombre";
+        }
+
+        try (PreparedStatement ps = cc.prepareStatement(sql)) {
+            if (!filtro.isEmpty()) {
+                // Agrega comodines para coincidencias parciales
+                ps.setString(1, "%" + filtro + "%");
+            }
+
+            try (ResultSet rs = ps.executeQuery()) {
+                boolean hayResultados = false;
+                while (rs.next()) {
+                    hayResultados = true;
+                    modelo.addRow(new Object[]{
+                        rs.getString("cedula"),
+                        rs.getString("nombre"),
+                        rs.getString("apellido"),
+                        rs.getString("direccion"),
+                        rs.getString("telefono")
+                    });
+                }
+
+                // ✅ Mostrar el resultado en la tabla
+                JTblEstudiantes.setModel(modelo);
+                JTblEstudiantes.setAutoCreateRowSorter(true);
+                JTblEstudiantes.repaint(); // fuerza refresco visual
+
+                if (!hayResultados) {
+                    JOptionPane.showMessageDialog(this,
+                            "No se encontraron estudiantes con esa cédula.",
+                            "Sin resultados", JOptionPane.INFORMATION_MESSAGE);
+                }
+            }
+
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Error al realizar la búsqueda:\n" + ex.getMessage(),
+                    "Error de base de datos", JOptionPane.ERROR_MESSAGE);
+        } finally {
+            try {
+                if (cc != null) {
+                    cc.close();
+                }
+            } catch (SQLException e) {
+                System.err.println("Error al cerrar conexión: " + e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * Th
